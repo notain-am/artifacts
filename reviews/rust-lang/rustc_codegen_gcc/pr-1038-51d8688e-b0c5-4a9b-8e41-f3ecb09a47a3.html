@@ -1,0 +1,246 @@
+<title>Review of rustc_codegen_gcc PR #1038</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single review column, GitHub-style file diffs with inline comment cards under the commented line. */
+:root {
+  --bg: #f7f8f6;
+  --surface: #ffffff;
+  --fg: #1d2421;
+  --muted: #5c6863;
+  --line: #d9dfdb;
+  --accent: #2f6f5e;
+  --add-bg: #e3f4e8;
+  --add-num: #c8ebd2;
+  --del-bg: #fbe6e6;
+  --del-num: #f5cccc;
+  --hunk-bg: #eaf0f6;
+  --hunk-fg: #4a5d73;
+  --block: #b42318;
+  --block-bg: #fdecea;
+  --should: #a15c07;
+  --should-bg: #fdf1df;
+  --nit: #475467;
+  --nit-bg: #eef1f4;
+  --ok: #1f7a4d;
+  --ok-bg: #e4f4ea;
+  --comment-bg: #fbfcfb;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121614; --surface: #1a1f1d; --fg: #e3e8e5; --muted: #98a59f; --line: #2e3633;
+    --accent: #6cc3a8; --add-bg: #15301f; --add-num: #1c3f29; --del-bg: #3a1a1a; --del-num: #4c2222;
+    --hunk-bg: #1b2633; --hunk-fg: #9db3cc; --block: #f9837a; --block-bg: #3b1714;
+    --should: #f0b45e; --should-bg: #35260f; --nit: #b4bfcc; --nit-bg: #232a31;
+    --ok: #6fd39d; --ok-bg: #143021; --comment-bg: #161b19; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a1f1d; --fg: #e3e8e5; --muted: #98a59f; --line: #2e3633;
+  --accent: #6cc3a8; --add-bg: #15301f; --add-num: #1c3f29; --del-bg: #3a1a1a; --del-num: #4c2222;
+  --hunk-bg: #1b2633; --hunk-fg: #9db3cc; --block: #f9837a; --block-bg: #3b1714;
+  --should: #f0b45e; --should-bg: #35260f; --nit: #b4bfcc; --nit-bg: #232a31;
+  --ok: #6fd39d; --ok-bg: #143021; --comment-bg: #161b19; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+main { max-width: 1020px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.25; margin: 0; }
+h1 { font-size: 1.75rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--nit-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 10px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 0.9rem; }
+.meta .add { color: var(--ok); font-family: var(--font-mono); }
+.meta .del { color: var(--block); font-family: var(--font-mono); }
+.verdict { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border: 1px solid var(--line); border-left: 4px solid var(--block); background: var(--surface); border-radius: 6px; }
+.verdict strong { display: block; margin-bottom: 4px; }
+.verdict div { display: flex; flex-direction: column; gap: 6px; }
+section { display: flex; flex-direction: column; gap: 12px; }
+.chip { display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.chip.block { color: var(--block); background: var(--block-bg); }
+.chip.should { color: var(--should); background: var(--should-bg); }
+.chip.nit { color: var(--nit); background: var(--nit-bg); }
+.chip.ok { color: var(--ok); background: var(--ok-bg); }
+.chip.open { color: var(--accent); background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.round { display: flex; flex-direction: column; gap: 28px; padding-top: 8px; border-top: 2px solid var(--line); }
+.round-head { display: flex; flex-direction: column; gap: 4px; }
+.round-head h2 { font-size: 1.4rem; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table.index { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+table.index th, table.index td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.index tr:last-child td { border-bottom: 0; }
+table.index th { font-size: 0.78rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+table.index td.loc { font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; color: var(--muted); }
+table.index td.num { font-variant-numeric: tabular-nums; color: var(--muted); width: 2.5em; }
+ul.checks { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 80ch; }
+.file { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
+.file-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.86rem; }
+.file-head .stat { color: var(--muted); }
+.diff-scroll { overflow-x: auto; }
+table.diff { border-collapse: collapse; width: 100%; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.5; }
+table.diff td { padding: 0 10px; white-space: pre; vertical-align: top; }
+table.diff td.ln { width: 1%; min-width: 3.2em; text-align: right; color: var(--muted); user-select: none; font-variant-numeric: tabular-nums; }
+table.diff tr.add td { background: var(--add-bg); }
+table.diff tr.add td.ln { background: var(--add-num); }
+table.diff tr.del td { background: var(--del-bg); }
+table.diff tr.del td.ln { background: var(--del-num); }
+table.diff tr.hunk td { background: var(--hunk-bg); color: var(--hunk-fg); padding-block: 4px; }
+table.diff tr.commented td.ln { box-shadow: inset 3px 0 0 var(--should); }
+table.diff tr.comment-row > td { white-space: normal; padding: 10px 14px; background: var(--bg); font-family: var(--font-body); font-size: 0.92rem; line-height: 1.55; }
+.comment { max-width: 820px; border: 1px solid var(--line); border-radius: 6px; background: var(--comment-bg); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.comment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.comment-head .id { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+.comment-head h3 { font-size: 0.98rem; font-weight: 600; }
+.comment p { max-width: none; }
+.comment pre { margin: 0; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.5; background: var(--nit-bg); border-radius: 4px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+.comment ul { margin: 0; padding-left: 1.2em; }
+.no-comments { color: var(--muted); font-size: 0.9rem; }
+footer { color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 560px) { h1 { font-size: 1.4rem; } .verdict { flex-direction: column; } }
+/* Re-review rounds: status notes and struck-through resolved sentences. */
+.status-note { background: var(--nit-bg); border-radius: 4px; padding: 8px 10px; }
+.status-note strong { font-weight: 600; }
+.comment del { color: var(--muted); text-decoration-color: var(--muted); }
+.comment del code { text-decoration: line-through; }
+</style>
+
+<main>
+<header>
+  <span class="eyebrow">rust-lang/rustc_codegen_gcc · review</span>
+  <h1>PR #1038: Cast compare_bytes length to C size_t for memcmp</h1>
+  <div class="meta">
+    <span>by linmag7</span>
+    <span>review/compare-bytes-size-t-20261119 → master</span>
+    <span>1 commit, head <code>8b3b5bfd67</code></span>
+    <span>2 files <span class="add">+28</span> <span class="del">−1</span></span>
+    <span><a href="https://github.com/rust-lang/rustc_codegen_gcc/pull/1038">View on GitHub</a></span>
+  </div>
+</header>
+
+<div class="verdict" style="border-left-color: var(--ok)">
+  <span class="chip ok">Approve</span>
+  <div>
+    <strong>Round 1: The fix is correct and no finding blocks merging.</strong>
+    <p>The cast to <code>sizet_type</code> matches the <code>memcmp</code> parameter and the same conversion <code>raw_eq</code> already uses. Remaining items are one test-evidence gap and three nits. The fix was not compiled or run in this review.</p>
+  </div>
+</div>
+
+<section class="round">
+<div class="round-head">
+  <span class="eyebrow">Round 1 · 8b3b5bfd67 · 2026-11-30</span>
+  <h2>First review</h2>
+  <p>Line numbers refer to <code>8b3b5bfd67</code>; deleted lines show their number in the base, <code>56ac7d1569</code>.</p>
+</div>
+
+<section>
+  <h2>Findings</h2>
+  <div class="table-wrap">
+  <table class="index">
+    <thead><tr><th>#</th><th>Severity</th><th>Finding</th><th>Location</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td><span class="chip should">Should fix</span></td><td><a href="#c1">The regression is not shown to fail without the fix on x86_64</a></td><td class="loc">tests/run/compare_bytes_cstr.rs:9</td></tr>
+      <tr><td class="num">2</td><td><span class="chip nit">Nit</span></td><td><a href="#c2">The new code comment is three lines, over the 1–2 line limit</a></td><td class="loc">src/intrinsic/mod.rs:443</td></tr>
+      <tr><td class="num">3</td><td><span class="chip nit">Nit</span></td><td><a href="#c3">Unsafe operations in an <code>unsafe fn</code> body lack an <code>unsafe</code> block</a></td><td class="loc">tests/run/compare_bytes_cstr.rs:10</td></tr>
+      <tr><td class="num">4</td><td><span class="chip nit">Nit</span></td><td><a href="#c4">The PR description carries Alpha toolchain build instructions</a></td><td class="loc">PR description</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>What I ran</h2>
+  <ul class="checks">
+    <li><span class="chip ok">pass</span> <code>rustfmt --check --edition 2024 src/intrinsic/mod.rs</code>: exit 0.</li>
+    <li><span class="chip ok">pass</span> <code>rustfmt --check --edition 2024 tests/run/compare_bytes_cstr.rs</code>: exit 0.</li>
+    <li><span class="chip should">not run</span> Build of the backend and the <code>tests/run</code> harness: no Alpha or libgccjit build was done here, so the change and the test were not compiled or executed.</li>
+    <li><span class="chip should">traced</span> <code>compare_bytes</code> is lowered to <code>memcmp</code> with the length passed unchanged; the cast is a no-op when the operand is already <code>size_t</code>. The <code>raw_eq</code> branch uses the same <code>new_cast</code> to <code>sizet_type</code>.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Files</h2>
+
+  <div class="file">
+    <div class="file-head"><span>src/intrinsic/mod.rs</span><span class="stat">+4 −1</span></div>
+    <div class="diff-scroll">
+    <table class="diff">
+      <tr class="hunk"><td class="ln"></td><td>@@ -440,7 +440,10 @@ impl&lt;'a, 'gcc, 'tcx&gt; IntrinsicCallBuilderMethods&lt;'tcx&gt; for Builder&lt;'a, 'gcc, 'tcx&gt;</td></tr>
+      <tr><td class="ln">440</td><td> sym::compare_bytes =&gt; {</td></tr>
+      <tr><td class="ln">441</td><td>     let a = args[0].immediate();</td></tr>
+      <tr><td class="ln">442</td><td>     let b = args[1].immediate();</td></tr>
+      <tr class="del"><td class="ln">443</td><td>-    let n = args[2].immediate();</td></tr>
+      <tr class="add commented"><td class="ln">443</td><td>+    // MIR values can carry an integer type different from C size_t</td></tr>
+      <tr class="add"><td class="ln">444</td><td>+    // (for example, a signed integer loaded from an aggregate).</td></tr>
+      <tr class="add"><td class="ln">445</td><td>+    // Match memcmp's parameter type, as in raw_eq above.</td></tr>
+      <tr class="add"><td class="ln">446</td><td>+    let n = self.context.new_cast(None, args[2].immediate(), self.sizet_type);</td></tr>
+      <tr><td class="ln">447</td><td> </td></tr>
+      <tr><td class="ln">448</td><td> let void_ptr_type = self.context.new_type::&lt;*const ()&gt;();</td></tr>
+      <tr class="comment-row"><td colspan="2">
+        <div class="comment" id="c2">
+          <div class="comment-head"><span class="chip nit">Nit</span><span class="id">#2</span><h3>Shorten the comment to one or two lines</h3></div>
+          <p>Project style caps comments at two lines, and this one takes three. The explanation of the <em>why</em> fits in one line, and the reference to <code>raw_eq</code> is not needed because the cast is visible on the next line.</p>
+<pre>// memcmp takes size_t; MIR may carry a signed integer length.
+let n = self.context.new_cast(None, args[2].immediate(), self.sizet_type);</pre>
+          <p>Not compiled. The comment change has no behavioural effect.</p>
+        </div>
+      </td></tr>
+    </table>
+    </div>
+  </div>
+
+  <div class="file">
+    <div class="file-head"><span>tests/run/compare_bytes_cstr.rs</span><span class="stat">+24 −0</span></div>
+    <div class="diff-scroll">
+    <table class="diff">
+      <tr class="hunk"><td class="ln"></td><td>@@ -0,0 +1,24 @@ (selected lines)</td></tr>
+      <tr class="add"><td class="ln">8</td><td>+#[inline(never)]</td></tr>
+      <tr class="add commented"><td class="ln">9</td><td>+unsafe fn compare(p: *const std::ffi::c_char) -&gt; bool {</td></tr>
+      <tr class="add"><td class="ln">10</td><td>+    std::ffi::CStr::from_ptr(p).to_bytes() == b"x".as_slice()</td></tr>
+      <tr class="add"><td class="ln">11</td><td>+}</td></tr>
+      <tr class="add"><td class="ln">12</td><td>+</td></tr>
+      <tr class="add"><td class="ln">13</td><td>+fn main() {</td></tr>
+      <tr class="comment-row"><td colspan="2">
+        <div class="comment" id="c1">
+          <div class="comment-head"><span class="chip should">Should fix</span><span class="id">#1</span><h3>The regression is not shown to fail without the fix on x86_64</h3></div>
+          <p>The test is meant to catch a backend that passes a signed length to <code>memcmp</code>. The PR records that unpatched opt-level 2/3 fail, but only on Alpha. The x86_64 runs are reported as passing with the fix, and no run without the fix is recorded there. If the test does not fail on x86_64 without the cast, it does not guard the change on the architectures CI covers, so a later regression could pass unnoticed.</p>
+          <p>Fix: record one x86_64 run of this test on the merge base (<code>56ac7d1569</code>) at opt-level 3 and paste the failing output into the PR description. If it passes unpatched, state that and say the test only guards Alpha.</p>
+          <p>Checked: not run. The test source was read and the claim was checked against the PR description only.</p>
+        </div>
+      </td></tr>
+      <tr class="add"><td class="ln">14</td><td>+    for (bytes, expected) in [</td></tr>
+      <tr class="add commented"><td class="ln">21</td><td>+        let bytes = std::hint::black_box(bytes);</td></tr>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>PR description</h2>
+  <div class="comment" id="c4">
+    <div class="comment-head"><span class="chip nit">Nit</span><span class="id">#4</span><h3>Move the Alpha build instructions out of the description</h3></div>
+    <p>The description spends most of its length on the Alpha SDK, Gentoo overlay, and Jujutsu build, and links to personal forks. Those links are not reviewable from this repository and will rot. Keep the description to the fix, the regression, and the recorded results, and link the Alpha setup from issue <a href="https://github.com/rust-lang/rustc_codegen_gcc/issues/742">#742</a>.</p>
+  </div>
+  <div class="comment" id="c3">
+    <div class="comment-head"><span class="chip nit">Nit</span><span class="id">#3</span><h3>Add an explicit unsafe block in the test helper</h3></div>
+    <p>The helper is an <code>unsafe fn</code> whose body calls <code>CStr::from_ptr</code>, which is unsafe. Under edition 2024, <code>unsafe_op_in_unsafe_fn</code> is warn-by-default, so this can produce a warning. Whether the harness treats warnings as errors was not checked. Not compiled.</p>
+<pre>unsafe fn compare(p: *const std::ffi::c_char) -&gt; bool {
+    unsafe { std::ffi::CStr::from_ptr(p) }.to_bytes() == b"x".as_slice()
+}</pre>
+  </div>
+</section>
+</section>
+
+<footer>Round 1 reviewed <code>8b3b5bfd67</code> (2026-11-30) against the base <code>56ac7d1569</code>. Line numbers refer to the version each round reviewed.</footer>
+</main>
