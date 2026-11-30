@@ -1,0 +1,232 @@
+<title>Review of cg_gcc PR #1038</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single review column, GitHub-style file diffs with inline comment cards under the commented line. */
+:root {
+  --bg: #f7f8f6;
+  --surface: #ffffff;
+  --fg: #1d2421;
+  --muted: #5c6863;
+  --line: #d9dfdb;
+  --accent: #2f6f5e;
+  --add-bg: #e3f4e8;
+  --add-num: #c8ebd2;
+  --del-bg: #fbe6e6;
+  --del-num: #f5cccc;
+  --hunk-bg: #eaf0f6;
+  --hunk-fg: #4a5d73;
+  --block: #b42318;
+  --block-bg: #fdecea;
+  --should: #a15c07;
+  --should-bg: #fdf1df;
+  --nit: #475467;
+  --nit-bg: #eef1f4;
+  --ok: #1f7a4d;
+  --ok-bg: #e4f4ea;
+  --comment-bg: #fbfcfb;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121614; --surface: #1a1f1d; --fg: #e3e8e5; --muted: #98a59f; --line: #2e3633;
+    --accent: #6cc3a8; --add-bg: #15301f; --add-num: #1c3f29; --del-bg: #3a1a1a; --del-num: #4c2222;
+    --hunk-bg: #1b2633; --hunk-fg: #9db3cc; --block: #f9837a; --block-bg: #3b1714;
+    --should: #f0b45e; --should-bg: #35260f; --nit: #b4bfcc; --nit-bg: #232a31;
+    --ok: #6fd39d; --ok-bg: #143021; --comment-bg: #161b19; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121614; --surface: #1a1f1d; --fg: #e3e8e5; --muted: #98a59f; --line: #2e3633;
+  --accent: #6cc3a8; --add-bg: #15301f; --add-num: #1c3f29; --del-bg: #3a1a1a; --del-num: #4c2222;
+  --hunk-bg: #1b2633; --hunk-fg: #9db3cc; --block: #f9837a; --block-bg: #3b1714;
+  --should: #f0b45e; --should-bg: #35260f; --nit: #b4bfcc; --nit-bg: #232a31;
+  --ok: #6fd39d; --ok-bg: #143021; --comment-bg: #161b19; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 64px;
+}
+main { max-width: 1020px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.25; margin: 0; }
+h1 { font-size: 1.75rem; font-weight: 600; }
+h2 { font-size: 1.2rem; font-weight: 600; }
+p { margin: 0; max-width: 72ch; }
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--nit-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+header { display: flex; flex-direction: column; gap: 10px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--muted); font-size: 0.9rem; }
+.meta .add { color: var(--ok); font-family: var(--font-mono); }
+.meta .del { color: var(--block); font-family: var(--font-mono); }
+.verdict { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border: 1px solid var(--line); border-left: 4px solid var(--block); background: var(--surface); border-radius: 6px; }
+.verdict strong { display: block; margin-bottom: 4px; }
+.verdict div { display: flex; flex-direction: column; gap: 6px; }
+section { display: flex; flex-direction: column; gap: 12px; }
+.chip { display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.chip.block { color: var(--block); background: var(--block-bg); }
+.chip.should { color: var(--should); background: var(--should-bg); }
+.chip.nit { color: var(--nit); background: var(--nit-bg); }
+.chip.ok { color: var(--ok); background: var(--ok-bg); }
+.chip.open { color: var(--accent); background: transparent; box-shadow: inset 0 0 0 1px currentColor; }
+.round { display: flex; flex-direction: column; gap: 28px; padding-top: 8px; border-top: 2px solid var(--line); }
+.round-head { display: flex; flex-direction: column; gap: 4px; }
+.round-head h2 { font-size: 1.4rem; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+table.index { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+table.index th, table.index td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.index tr:last-child td { border-bottom: 0; }
+table.index th { font-size: 0.78rem; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+table.index td.loc { font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; color: var(--muted); }
+table.index td.num { font-variant-numeric: tabular-nums; color: var(--muted); width: 2.5em; }
+ul.checks { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; max-width: 80ch; }
+.file { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow: hidden; }
+.file-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.86rem; }
+.file-head .stat { color: var(--muted); }
+.diff-scroll { overflow-x: auto; }
+table.diff { border-collapse: collapse; width: 100%; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.5; }
+table.diff td { padding: 0 10px; white-space: pre; vertical-align: top; }
+table.diff td.ln { width: 1%; min-width: 3.2em; text-align: right; color: var(--muted); user-select: none; font-variant-numeric: tabular-nums; }
+table.diff tr.add td { background: var(--add-bg); }
+table.diff tr.add td.ln { background: var(--add-num); }
+table.diff tr.del td { background: var(--del-bg); }
+table.diff tr.del td.ln { background: var(--del-num); }
+table.diff tr.hunk td { background: var(--hunk-bg); color: var(--hunk-fg); padding-block: 4px; }
+table.diff tr.commented td.ln { box-shadow: inset 3px 0 0 var(--should); }
+table.diff tr.comment-row > td { white-space: normal; padding: 10px 14px; background: var(--bg); font-family: var(--font-body); font-size: 0.92rem; line-height: 1.55; }
+.comment { max-width: 820px; border: 1px solid var(--line); border-radius: 6px; background: var(--comment-bg); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.comment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.comment-head .id { font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); }
+.comment-head h3 { font-size: 0.98rem; font-weight: 600; }
+.comment p { max-width: none; }
+.comment pre { margin: 0; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.5; background: var(--nit-bg); border-radius: 4px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+.comment ul { margin: 0; padding-left: 1.2em; }
+.no-comments { color: var(--muted); font-size: 0.9rem; }
+footer { color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 560px) { h1 { font-size: 1.4rem; } .verdict { flex-direction: column; } }
+/* Re-review rounds: status notes and struck-through resolved sentences. */
+.status-note { background: var(--nit-bg); border-radius: 4px; padding: 8px 10px; }
+.status-note strong { font-weight: 600; }
+.comment del { color: var(--muted); text-decoration-color: var(--muted); }
+.comment del code { text-decoration: line-through; }
+</style>
+
+<main>
+<header>
+  <span class="eyebrow">rust-lang/rustc_codegen_gcc · review</span>
+  <h1>PR #1038: Cast compare_bytes length to C size_t for memcmp</h1>
+  <div class="meta">
+    <span>by linmag7</span>
+    <span>review/compare-bytes-size-t-20261119 → master</span>
+    <span>1 commit, head <code>8b3b5bfd67814dfcd616d6151ef30a7845674c9d</code></span>
+    <span>2 files <span class="add">+28</span> <span class="del">−1</span></span>
+    <span><a href="https://github.com/rust-lang/rustc_codegen_gcc/pull/1038">View on GitHub</a></span>
+  </div>
+</header>
+
+<div class="verdict" style="border-left-color: var(--ok)">
+  <span class="chip ok">Approve</span>
+  <div>
+    <strong>No blocking defect found; the cast appears correct, but the submitted test does not fail on x86-64 without the fix.</strong>
+    <p>A direct intrinsic test below reproduces the signed-integer/size_t mismatch on the merge base and passes on the PR head.</p>
+  </div>
+</div>
+
+<section class="round">
+<div class="round-head">
+  <span class="eyebrow">Round 1 · 8b3b5bfd678 · 2026-11-30</span>
+  <h2>Review</h2>
+  <p>Line numbers refer to <code>8b3b5bfd67814dfcd616d6151ef30a7845674c9d</code>; deleted lines show their number in the base, <code>56ac7d156934b6b5b91138a6d6a5dacaec185c511</code>.</p>
+</div>
+
+<section>
+  <h2>Findings</h2>
+  <div class="table-wrap">
+  <table class="index">
+    <thead><tr><th>#</th><th>Severity</th><th>Finding</th><th>Location</th></tr></thead>
+    <tbody>
+      <tr><td class="num">1</td><td><span class="chip should">Should fix</span></td><td><a href="#c1">The submitted test passes without the fix on x86-64</a></td><td class="loc">tests/run/compare_bytes_cstr.rs:6</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>What I ran</h2>
+  <ul class="checks">
+    <li><span class="chip ok">pass</span> <code>./y.sh prepare --only-libcore</code> and <code>./y.sh build --sysroot</code> at the head and merge base.</li>
+    <li><span class="chip ok">pass</span> <code>./y.sh test --cargo-tests</code> at the head.</li>
+    <li><span class="chip should">diff</span> <code>compare_bytes_cstr</code> also passes at the base in debug and release on x86-64.</li>
+    <li><span class="chip block">fail</span> The signed-length intrinsic test below fails at the base during codegen: libgccjit rejects <code>__int64_t</code> for <code>memcmp</code>'s <code>size_t</code> parameter.</li>
+    <li><span class="chip ok">pass</span> The signed-length intrinsic test passes at the head in debug and release.</li>
+    <li><span class="chip ok">pass</span> <code>./y.sh fmt --check</code>, <code>./y.sh check-todo</code>, <code>./y.sh clippy</code>, and <code>python3 tools/check_intrinsics_duplicates.py</code>.</li>
+    <li><span class="chip ok">pass</span> All 48 GitHub checks.</li>
+    <li><span class="chip open">not run</span> Alpha build/runtime; no Alpha target or cross-compiler is installed locally.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Files</h2>
+  <p class="no-comments">No inline comment on <code>src/intrinsic/mod.rs</code>.</p>
+
+  <div class="file">
+    <div class="file-head"><span>tests/run/compare_bytes_cstr.rs</span><span class="stat">new file, +24 −0</span></div>
+    <div class="diff-scroll">
+    <table class="diff">
+      <tr class="hunk"><td class="ln"></td><td>@@ -0,0 +1,24 @@</td></tr>
+      <tr class="add"><td class="ln">1</td><td>+// Compiler:</td></tr>
+      <tr class="add"><td class="ln">2</td><td>+//</td></tr>
+      <tr class="add"><td class="ln">3</td><td>+// Run-time:</td></tr>
+      <tr class="add"><td class="ln">4</td><td>+//   status: 0</td></tr>
+      <tr class="add"><td class="ln">5</td><td>+</td></tr>
+      <tr class="add commented"><td class="ln">6</td><td>+// At opt-level 2/3, CStr's length can reach compare_bytes with a signed GCC</td></tr>
+      <tr class="comment-row"><td colspan="2">
+        <div class="comment" id="c1">
+          <div class="comment-head"><span class="chip should">Should fix</span><span class="id">#1</span><h3>The current test passes on the merge base</h3></div>
+          <p>I ran this test on the merge base and PR head. It passes in debug and release on both, so it does not catch the reported type mismatch on x86-64. A direct intrinsic test that preserves a signed GCC value as the length does fail on the base and pass on the head:</p>
+<pre>#![feature(core_intrinsics)]
+#![allow(internal_features)]
+
+// Compiler:
+//
+// Run-time:
+//   status: 0
+
+#[cfg(target_pointer_width = "64")]
+#[inline(never)]
+#[allow(unnecessary_transmutes)]
+unsafe fn compare(left: *const u8, length: i64) -&gt; bool {
+    let length = unsafe { std::mem::transmute::&lt;i64, usize&gt;(std::hint::black_box(length)) };
+    unsafe { std::intrinsics::compare_bytes(left, b"x".as_ptr(), length) == 0 }
+}
+
+fn main() {
+    #[cfg(target_pointer_width = "64")]
+    assert!(unsafe { compare(b"x".as_ptr(), 1) });
+}</pre>
+          <p>Checked: the base fails during codegen with a <code>size_t</code>/<code>__int64_t</code> mismatch; the head passes this test in debug and release. The 64-bit cfg is required because the test bit-reinterprets an <code>i64</code> as <code>usize</code>.</p>
+        </div>
+      </td></tr>
+      <tr class="add"><td class="ln">7</td><td>+// integer type. The memcmp builtin still requires its C size_t parameter type.</td></tr>
+      <tr class="add"><td class="ln">8</td><td>+#[inline(never)]</td></tr>
+      <tr class="add"><td class="ln">9</td><td>+unsafe fn compare(p: *const std::ffi::c_char) -&gt; bool {</td></tr>
+      <tr class="add"><td class="ln">10</td><td>+    std::ffi::CStr::from_ptr(p).to_bytes() == b"x".as_slice()</td></tr>
+      <tr class="add"><td class="ln">11</td><td>+}</td></tr>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>PR description</h2>
+  <p class="no-comments">No title or description finding.</p>
+</section>
+</section>
+
+<footer>Round 1 reviewed <code>8b3b5bfd67814dfcd616d6151ef30a7845674c9d</code> (2026-11-30) against the base <code>56ac7d156934b6b5b91138a6d6a5dacaec185c511</code>. Line numbers refer to the version reviewed.</footer>
+</main>
